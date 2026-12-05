@@ -106,15 +106,18 @@ _upd = datetime.strptime(str(d.get("generated", ""))[:10], "%Y-%m-%d").date()
 # Since 2026-12-05 (user rule) a weekend build is dated the NEXT SET TRADING DAY, taken from
 # SET's own feed (its current trade date on a weekend is the next session, e.g. Tue 8 Dec
 # when Mon 7 Dec is a holiday). Falls back to the coming Monday if that date is missing/odd.
+# The same rule covers a weekday SET holiday (e.g. the cloud run on Mon 7 Dec): whenever
+# SET's trade date is AFTER the build date, the market is shut today and the page carries
+# the next session's date. On an ordinary trading day SET's date is today, so nothing changes.
+_gen = _upd
 if _upd.weekday() >= 5:
-    _gen = _upd
     _upd += timedelta(days=7 - _upd.weekday())
-    try:
-        _set_next = datetime.strptime(str(d.get("tradingDate", ""))[:10], "%Y-%m-%d").date()
-        if 0 < (_set_next - _gen).days <= 10:
-            _upd = _set_next
-    except ValueError:
-        pass
+try:
+    _set_next = datetime.strptime(str(d.get("tradingDate", ""))[:10], "%Y-%m-%d").date()
+    if 0 < (_set_next - _gen).days <= 10:
+        _upd = _set_next
+except ValueError:
+    pass
 WEEK = f"{_upd.day} {_upd:%B %Y}"
 # Download links carry this build's stamp (?v=), so a browser or CDN cache can never
 # hand out an older PDF/Excel than the page shows (user rule 2026-11-06); the saved
