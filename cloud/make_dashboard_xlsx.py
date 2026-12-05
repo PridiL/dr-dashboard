@@ -53,8 +53,15 @@ ws = wb.active
 ws.title = "DR Dashboard"
 f = lambda **k: Font(name="Arial", **k)
 upd = datetime.strptime(d["generated"][:10], "%Y-%m-%d")
-if upd.weekday() >= 5:  # weekend (Saturday) build -> dated the coming Monday, as the page
-    upd += timedelta(days=7 - upd.weekday())
+if upd.weekday() >= 5:  # weekend build -> next SET trading day (SET feed), as the page
+    gen = upd
+    upd += timedelta(days=7 - upd.weekday())          # fallback: the coming Monday
+    try:
+        set_next = datetime.strptime(str(d.get("tradingDate", ""))[:10], "%Y-%m-%d")
+        if 0 < (set_next - gen).days <= 10:
+            upd = set_next
+    except ValueError:
+        pass
 
 ws["A1"] = f"SET DR Dashboard ({upd.day} {upd:%B %Y})"
 ws["A1"].font = f(size=14, bold=True, color="1E4E9E")
