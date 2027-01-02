@@ -91,125 +91,9 @@ MANUAL_YAHOO = {
     ("WORLDA ETF", "Deutsche Borse"): "SC0J.DE",
 }
 
-# Target-price source priority (per user rule / dashboard feedback):
-#   1) Google Finance  2) Yahoo Finance  3) TradingView
-# Google Finance only publishes an analyst "12-month forecast" (Highest /
-# Average / Lowest) for US-listed stocks; non-US exchanges load valid quotes
-# but carry no target section, so in practice Google covers US names, Yahoo
-# covers the rest of the world, and TradingView catches China A-shares etc.
-
-# SET exchange -> Google Finance exchange code(s) to try, in order.
-GF_EXCH = {
-    "The Nasdaq Stock Market":                 ["NASDAQ", "NYSE", "NYSEARCA"],
-    "The Nasdaq Global Select Market":         ["NASDAQ", "NYSE", "NYSEARCA"],
-    "The New York Stock Exchange":             ["NYSE", "NASDAQ", "NYSEARCA"],
-    "The New York Stock Exchange Archipelago": ["NYSEARCA", "NYSE", "NASDAQ"],
-    "Cboe Exchange, Inc.":                     ["BATS", "NYSEARCA", "NASDAQ", "NYSE"],
-    "The Stock Exchange of Hong Kong Limited": ["HKG"],
-    "Tokyo Stock Exchange":                    ["TYO"],
-    "Hochiminh Stock Exchange":                ["HCM"],
-    "Singapore Exchange":                      ["SGX"],
-    "Shanghai Stock Exchange":                 ["SHA"],
-    "Shenzhen Stock Exchange":                 ["SHE"],
-    "Euronext Paris":                          ["EPA"],
-    "Euronext Amsterdam":                      ["AMS"],
-    "Euronext Milan":                          ["BIT"],
-    "Deutsche Borse":                          ["ETR"],
-    "Nasdaq Copenhagen":                       ["CPH"],
-    "Taiwan Stock Exchange":                   ["TPE"],
-}
-
-# Currency symbol shown in the Google Finance forecast -> ISO code. Ambiguous
-# glyphs (¥ = JPY or CNY) map to None so the value is rejected rather than
-# guessed; the target then falls through to Yahoo.
-GF_SYMBOL_CCY = {
-    "$": "USD", "US$": "USD", "HK$": "HKD", "€": "EUR", "₫": "VND",
-    "NT$": "TWD", "S$": "SGD", "SGD": "SGD", "kr": "DKK", "DKK": "DKK",
-    "£": "GBP", "¥": None,
-}
-
-
-def _gf_stat(h, label):
-    """Numeric stat labelled `label` on a Google Finance quote page.
-    Returns the float value (percent stats returned as their percent number),
-    or None."""
-    i = h.find(">" + label + "</div>")
-    if i < 0:
-        return None
-    m = re.search(r">\s*([\d,]+\.?\d*)\s*%?\s*<", h[i:i + 260])
-    if not m:
-        return None
-    try:
-        return float(m.group(1).replace(",", ""))
-    except ValueError:
-        return None
-
-
-def fetch_google_target(local, exchange):
-    """From a Google Finance quote page: (target, ccy, pe, divyield).
-
-    - target: analyst 12-month AVERAGE, LOCAL currency, only accepted when the
-      forecast currency matches the exchange's expected currency (so a mis-scraped
-      number never corrupts the THB conversion). None if absent/mismatched.
-    - pe / divyield (% per year): the page's own "P/E ratio" and "Dividend yield"
-      stats — unitless, so returned regardless of the target currency check.
-    Any element may be None.
-    """
-    codes = GF_EXCH.get(exchange)
-    if not codes or not local:
-        return None, None, None, None
-    expected = EXCH[exchange][3]
-    fb_pe = fb_dy = None
-    seen_page = False
-    for code in codes:
-        try:
-            r = requests.get(
-                f"https://www.google.com/finance/quote/{local}:{code}",
-                headers={"User-Agent": UA}, timeout=20)
-            if not r.ok:
-                continue
-            h = r.text
-            pe = _gf_stat(h, "P/E ratio")
-            if pe is not None and pe <= 0:
-                pe = None
-            dy = _gf_stat(h, "Dividend yield")
-            if not seen_page:
-                fb_pe, fb_dy, seen_page = pe, dy, True
-            i = h.find(">Average</div>")
-            if i >= 0:
-                m = re.search(r"<span>\s*([^\d<]*?)([\d,]+\.?\d*)\s*</span>",
-                              h[i:i + 400])
-                if m:
-                    sym = m.group(1).strip()
-                    val = float(m.group(2).replace(",", ""))
-                    ccy = GF_SYMBOL_CCY.get(sym)
-                    if ccy is None and sym == "$" and expected == "USD":
-                        ccy = "USD"
-                    if ccy and ccy == expected and val > 0:
-                        return val, ccy, (pe if pe is not None else fb_pe), \
-                               (dy if dy is not None else fb_dy)
-        except Exception:
-            pass
-    return None, None, fb_pe, fb_dy
-
-
-def fetch_google(gmap):
-    """{yahoo_ticker: (local, exchange)} -> {yahoo_ticker: (target, ccy, pe, divyield)}."""
-    out = {}
-
-    def one(item):
-        yt, (local, ex) = item
-        return yt, fetch_google_target(local, ex)
-
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        futures = [pool.submit(one, it) for it in gmap.items()]
-        for i, f in enumerate(as_completed(futures), 1):
-            yt, res = f.result()
-            out[yt] = res
-            if i % 40 == 0:
-                print(f"  google {i}/{len(gmap)}")
-    return out
-
+# Target-price source priority (user decision 2027-01-02): 1) Yahoo Finance 2) TradingView.
+# Google Finance was first until 2026-12-19, when it put a bot check in front of every quote
+# page (0 targets for three weeks running), so its scraper was removed.
 
 # TradingView exchange prefixes, used as a target-price fallback for STOCK
 # underlyings Yahoo has no analyst target for (mainly China A-shares).
@@ -268,7 +152,7 @@ def fetch_tv_target(exchange, local):
 def fetch_tv_metrics(exchange, local):
     """(pe, pbv, divyield%) from TradingView, or (None, None, None). These are
     unitless ratios (dividends_yield already in percent), so no currency check is
-    needed. Used to fill P/E / P/BV / dividend yield that Yahoo (and Google) lack."""
+    needed. Used to fill P/E / P/BV / dividend yield that Yahoo lacks."""
     if exchange not in TV_PREFIX:
         return None, None, None
     prefix = TV_PREFIX[exchange]
@@ -539,7 +423,7 @@ def write_excel(rows, trading_date, fx=None):
     ws["A1"] = "DR Dashboard — SET Depositary Receipts"
     ws["A1"].font = Font(name="Arial", size=14, bold=True, color="1F3864")
     ws["A2"] = (f"Close price & ratio: set.or.th (trading date {trading_date})  |  "
-                f"Target price source priority: Google Finance > Yahoo Finance > TradingView  |  "
+                f"Target price source priority: Yahoo Finance > TradingView  |  "
                 f"P/E / P/BV / Div. yield: Yahoo Finance analyst consensus  |  "
                 f"Target Price (THB) = local target x FX(THB) / conversion ratio  |  "
                 f"Generated {datetime.now():%Y-%m-%d %H:%M}")
@@ -630,16 +514,15 @@ def write_excel(rows, trading_date, fx=None):
     rix += 1
     disc(rix,
          "Target Price (THB) is derived from a published analyst CONSENSUS target for the "
-         "underlying, used in priority order: (1) Google Finance — Average of Wall Street "
-         "analysts' 12-month targets (mainly US listings); (2) Yahoo Finance — mean analyst "
-         "12-month target (targetMeanPrice); (3) TradingView — 1-year analyst consensus, used "
-         "only where the above have none (e.g. China A-shares).  "
+         "underlying, used in priority order: (1) Yahoo Finance — mean analyst "
+         "12-month target (targetMeanPrice); (2) TradingView — 1-year analyst consensus, used "
+         "only where Yahoo has none (e.g. China A-shares).  "
          f"This file: {', '.join(f'{k}: {v}' for k, v in sorted(by_src.items()))}.",
          disc_body)
     rix += 1
     disc(rix,
          "Brokerage note: each figure is an AGGREGATED CONSENSUS of price targets from multiple "
-         "sell-side brokerages / research houses covering the stock. Google Finance, Yahoo Finance "
+         "sell-side brokerages / research houses covering the stock. Yahoo Finance "
          "and TradingView publish only the aggregate and do NOT disclose the individual brokerages "
          "behind each target, so specific broker names cannot be attributed here. ETFs and newly "
          "listed DRs typically have no analyst coverage. Targets are opinions, not guarantees, and "
@@ -696,41 +579,13 @@ if __name__ == "__main__":
         print(f"WARNING: Yahoo returned nothing for: {dead} "
               f"(check the ticker mapping for these)")
 
-    # --- Target price source priority: Google Finance > Yahoo > TradingView ---
-    # 1) Google Finance (primary). Fetch for every underlying that resolves to a
-    #    local ticker; overrides the Yahoo target where a value is found.
-    gmap = {}
-    for r in drs:
-        key = (r["underlying"], r["underlyingExchange"])
-        yt = ymap.get(key)
-        if yt and yt not in gmap:
-            local = local_ticker(r)
-            if local:
-                gmap[yt] = (local, r["underlyingExchange"])
-    print(f"Fetching Google Finance targets + P/E / dividend yield for {len(gmap)} underlyings ...")
-    gres = fetch_google(gmap)
-    for yt, (gt, gccy, gpe, gdy) in gres.items():
-        d = ydata.get(yt) or {}
-        if gt:
-            d["target"] = gt
-            d["target_src"] = "Google Finance"
-            if gccy and not d.get("currency"):
-                d["currency"] = gccy
-        # Metric fallback: fill P/E and dividend yield only where Yahoo has none.
-        if d.get("pe") is None and gpe is not None:
-            d["pe"] = gpe
-        if d.get("divYield") is None and gdy is not None:
-            d["divYield"] = gdy
-        ydata[yt] = d
-    n_google = sum(1 for v in gres.values() if v[0])
-    print(f"  Google Finance targets: {n_google}")
-
-    # 2) Yahoo Finance: label tickers that keep a Yahoo target (no Google value).
+    # --- Target price source priority: Yahoo Finance > TradingView ---
+    # 1) Yahoo Finance: already fetched above; label it.
     for d in ydata.values():
         if d and d.get("target") and not d.get("target_src"):
             d["target_src"] = "Yahoo Finance"
 
-    # 3) TradingView fallback: stock underlyings (not ETFs) with no target yet.
+    # 2) TradingView fallback: stock underlyings (not ETFs) with no target yet.
     seen_tv = set()
     for r in drs:
         key = (r["underlying"], r["underlyingExchange"])
@@ -752,8 +607,8 @@ if __name__ == "__main__":
             ydata[yt] = d
             print(f"  TradingView target for {yt}: {tv_target:,.2f} {tv_ccy}")
 
-    # 4) TradingView metric fallback: P/E, P/BV, dividend yield still missing
-    #    after Yahoo + Google. Ratios only, so no currency conversion needed.
+    # 3) TradingView metric fallback: P/E, P/BV, dividend yield still missing
+    #    after Yahoo. Ratios only, so no currency conversion needed.
     tv_map = {}
     for r in drs:
         yt = ymap.get((r["underlying"], r["underlyingExchange"]))

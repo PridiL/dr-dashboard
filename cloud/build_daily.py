@@ -17,7 +17,7 @@ contradicts its own two neighbouring columns.
 
 Sources are the weekly build's own functions (imported, not copied):
   close   - SET, fetch_dr_data() + the same last/prior/carry-forward rule
-  metrics - Yahoo, then Google Finance (P/E, div yield), then TradingView
+  metrics - Yahoo, then TradingView
   YTD     - fetch_ytd.py (underlying's own closes, user rule 2026-10-07)
 A metric that every source misses today keeps Saturday's value rather than
 flickering to "-".
@@ -153,7 +153,7 @@ def main():
     print(f"  trading date {trading_date} · {len(new_listings)} new listing(s) "
           f"NOT added{(': ' + ', '.join(new_listings)) if new_listings else ''}")
 
-    # ---- P/E, P/BV, dividend yield: Yahoo -> Google -> TradingView ----------
+    # ---- P/E, P/BV, dividend yield: Yahoo -> TradingView --------------------
     tickers = sorted({r["yahoo"] for r in rows if r.get("yahoo")})
     print(f"Fetching Yahoo Finance metrics for {len(tickers)} underlyings ...")
     ydata = bd.fetch_yahoo(tickers)
@@ -166,18 +166,6 @@ def main():
             lt = bd.local_ticker(s)
             if lt:
                 local[r["yahoo"]] = (lt, s["underlyingExchange"], s.get("underlyingClassId"))
-
-    gmap = {t: (lt, ex) for t, (lt, ex, _) in local.items()
-            if (ydata.get(t) or {}).get("pe") is None
-            or (ydata.get(t) or {}).get("divYield") is None}
-    if gmap:
-        print(f"Google Finance fallback for {len(gmap)} underlyings ...")
-        for t, (_gt, _gccy, gpe, gdy) in bd.fetch_google(gmap).items():
-            d = ydata.setdefault(t, {})
-            if d.get("pe") is None and gpe is not None:
-                d["pe"] = gpe
-            if d.get("divYield") is None and gdy is not None:
-                d["divYield"] = gdy
 
     tv_map = {t: (lt, ex) for t, (lt, ex, _) in local.items()
               if any((ydata.get(t) or {}).get(m) is None for m in METRICS)}

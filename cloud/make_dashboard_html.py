@@ -145,7 +145,7 @@ if DAILY and _ps and _ps != "set.or.th":
     )
 
 # Target-price source -> short CSS class for the coloured tag.
-SRC_CLS = {"Google Finance": "g", "Yahoo Finance": "y", "TradingView": "t"}
+SRC_CLS = {"Yahoo Finance": "y", "TradingView": "t"}
 
 # ISO currency code -> full name, for the exchange-rate disclaimer.
 CCY_NAME = {
@@ -249,7 +249,6 @@ src_counts = {}
 for r in rows:
     if r["target_src"]:
         src_counts[r["target_src"]] = src_counts.get(r["target_src"], 0) + 1
-n_google = src_counts.get("Google Finance", 0)
 n_yahoo = src_counts.get("Yahoo Finance", 0)
 n_tv = src_counts.get("TradingView", 0)
 
@@ -361,19 +360,15 @@ td.src-cell .src {{ font-size: 9px; padding: 1px 6px; letter-spacing: .1px; }}
   padding: 2px 7px; border-radius: 999px; letter-spacing: .2px;
   border: 1px solid transparent; line-height: 1.4;
 }}
-.src-g {{ background: #E7F0FE; color: #1A56C4; border-color: #C4D9FA; }}
 .src-y {{ background: #F3ECFB; color: #7A3EAE; border-color: #E1CDF3; }}
 .src-t {{ background: #E9F6EF; color: #16794A; border-color: #C7E8D6; }}
 .src-na {{ background: transparent; color: var(--ink-faint); border-color: transparent; }}
 @media (prefers-color-scheme: dark) {{
-  .src-g {{ background: #17294A; color: #8FB6F5; border-color: #274372; }}
   .src-y {{ background: #2A1F3D; color: #C6A2E8; border-color: #43315E; }}
   .src-t {{ background: #16301F; color: #74CFA0; border-color: #244C36; }}
 }}
-:root[data-theme="dark"] .src-g {{ background: #17294A; color: #8FB6F5; border-color: #274372; }}
 :root[data-theme="dark"] .src-y {{ background: #2A1F3D; color: #C6A2E8; border-color: #43315E; }}
 :root[data-theme="dark"] .src-t {{ background: #16301F; color: #74CFA0; border-color: #244C36; }}
-:root[data-theme="light"] .src-g {{ background: #E7F0FE; color: #1A56C4; border-color: #C4D9FA; }}
 :root[data-theme="light"] .src-y {{ background: #F3ECFB; color: #7A3EAE; border-color: #E1CDF3; }}
 :root[data-theme="light"] .src-t {{ background: #E9F6EF; color: #16794A; border-color: #C7E8D6; }}
 tr.group td {{
@@ -537,7 +532,7 @@ table.pf-hold .pf-bar i {{ display: block; height: 7px; border-radius: 3px; back
     <h1>SET DR Dashboard <span class="wk">({WEEK})</span></h1>
     <p class="meta">{n_total} Depositary Receipts · {len(countries)} markets · trading date {d["tradingDate"]} · generated {d["generated"]}{DAILY_NOTE}</p>
     <p class="note">Target Price (THB) = analyst consensus target (local currency) × FX to THB ÷ conversion ratio · Upside vs DR close on SET</p>
-    <p class="note">Target source priority: <span class="src src-g">Google Finance</span> → <span class="src src-y">Yahoo Finance</span> → <span class="src src-t">TradingView</span> · this run: {n_google} Google · {n_yahoo} Yahoo · {n_tv} TradingView</p>
+    <p class="note">Target source priority: <span class="src src-y">Yahoo Finance</span> → <span class="src src-t">TradingView</span> · this run: {n_yahoo} Yahoo · {n_tv} TradingView</p>
   </header>
   <div class="controls">
     {nav}
@@ -564,20 +559,17 @@ table.pf-hold .pf-bar i {{ display: block; height: 7px; border-radius: 3px; back
       <p>The <b>Target Price (THB)</b> shown for each DR is derived from a published
          analyst <b>consensus</b> target for the underlying security, converted to Thai Baht.
          Sources are used in the following priority order (this run:
-         {n_google} Google · {n_yahoo} Yahoo · {n_tv} TradingView):</p>
+         {n_yahoo} Yahoo · {n_tv} TradingView):</p>
       <ul class="srclist">
-        <li><span class="src src-g">Google Finance</span> — the <b>Average</b> of Wall Street
-            analysts' 12-month price targets shown on google.com/finance. Published mainly for
-            US-listed stocks; used first where available.</li>
         <li><span class="src src-y">Yahoo Finance</span> — the mean analyst 12-month price target
             (<i>targetMeanPrice</i>) across the analysts covering the stock. Covers most
             international names.</li>
         <li><span class="src src-t">TradingView</span> — the 1-year analyst consensus target
-            (<i>price target</i>). Used only where the two sources above have none
+            (<i>price target</i>). Used only where Yahoo Finance has none
             (e.g. China A-shares).</li>
       </ul>
       <p><b>Brokerage note:</b> each figure is an <b>aggregated consensus of price targets from
-         multiple sell-side brokerages / research houses</b> covering the stock. Google Finance,
+         multiple sell-side brokerages / research houses</b> covering the stock.
          Yahoo Finance and TradingView publish only the aggregate (and, where shown, the number of
          contributing analysts) — they <b>do not disclose the individual brokerages</b> behind each
          target, so specific broker names cannot be attributed here. ETFs and newly listed DRs
@@ -605,7 +597,7 @@ table.pf-hold .pf-bar i {{ display: block; height: 7px; border-radius: 3px; back
     </div>
     <div class="pf-body" id="pf-body"></div>
   </dialog>
-  <footer>Prices &amp; conversion ratios: set.or.th · Analyst target price sourced in priority order Google Finance → Yahoo Finance → TradingView (Google publishes 12-month targets for US listings; Yahoo covers most international names; TradingView 1-year consensus catches China A-shares) · P/E, P/BV &amp; dividend yield: Yahoo Finance, falling back to Google Finance / TradingView where Yahoo has none · Dividend yield is annualized (per year, trailing/forward 12 months) &middot; {YTD_NOTE} &middot; Company overviews, sector classification &amp; ETF holdings (shown when an underlying asset name is clicked): Yahoo Finance, with China A-share ETF holdings from Eastmoney (quarterly disclosure) and Vietnamese ETF holdings from the fund managers / TradingView &mdash; each panel states its own source and as-of date · {n_tgt}/{n_total} DRs have analyst targets — {n_google} Google, {n_yahoo} Yahoo, {n_tv} TradingView (ETFs and newly listed names typically have none) · Not investment advice.</footer>
+  <footer>Prices &amp; conversion ratios: set.or.th · Analyst target price sourced in priority order Yahoo Finance → TradingView (Yahoo mean 12-month target; TradingView 1-year consensus catches China A-shares) · P/E, P/BV &amp; dividend yield: Yahoo Finance, falling back to TradingView where Yahoo has none · Dividend yield is annualized (per year, trailing/forward 12 months) &middot; {YTD_NOTE} &middot; Company overviews, sector classification &amp; ETF holdings (shown when an underlying asset name is clicked): Yahoo Finance, with China A-share ETF holdings from Eastmoney (quarterly disclosure) and Vietnamese ETF holdings from the fund managers / TradingView &mdash; each panel states its own source and as-of date · {n_tgt}/{n_total} DRs have analyst targets — {n_yahoo} Yahoo, {n_tv} TradingView (ETFs and newly listed names typically have none) · Not investment advice.</footer>
 </div>
 <script>
 const q = document.getElementById('q');

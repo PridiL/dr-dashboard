@@ -105,7 +105,7 @@ notes = [
     "(local currency) × FX to THB ÷ conversion ratio; Upside = Target / Closing Price − 1.",
     "YTD Return: the UNDERLYING stock/ETF's price change from its last close of the previous year, "
     "in its own currency (excludes FX and dividends). Blank = underlying listed this year.",
-    "P/E, P/BV & dividend yield: Yahoo Finance, falling back to Google Finance / TradingView. "
+    "P/E, P/BV & dividend yield: Yahoo Finance, falling back to TradingView. "
     "Blank = not available. Not investment advice.",
 ]
 for k, t in enumerate(notes, last + 2):
